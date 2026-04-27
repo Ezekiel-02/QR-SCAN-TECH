@@ -1,84 +1,79 @@
-const mongoose = require('mongoose');
+const SimpleDB = require('../simple-db');
 
-const qrCodeSchema = new mongoose.Schema({
-  userId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
-  },
-  content: {
-    type: String,
-    required: true,
-    maxlength: 2048
-  },
-  contentType: {
-    type: String,
-    enum: ['url', 'text', 'email', 'wifi'],
-    required: true
-  },
-  qrData: {
-    type: String,
-    required: true // Base64 encoded QR code image
-  },
-  settings: {
-    size: {
-      type: Number,
-      default: 512,
-      min: 128,
-      max: 1024
-    },
-    errorCorrection: {
-      type: String,
-      enum: ['L', 'M', 'Q', 'H'],
-      default: 'M'
-    },
-    foregroundColor: {
-      type: String,
-      default: '#000000'
-    },
-    backgroundColor: {
-      type: String,
-      default: '#FFFFFF'
-    },
-    hasLogo: {
-      type: Boolean,
-      default: false
+const db = new SimpleDB('qrcodes.json');
+
+class QRCode {
+  static async find(query = {}) {
+    let results = db.data;
+
+    // Handle $or queries
+    if (query.$or) {
+      results = results.filter(item => {
+        return query.$or.some(orQuery => {
+          return Object.keys(orQuery).every(key => item[key] === orQuery[key]);
+        });
+      });
+      delete query.$or;
     }
-  },
-  logoUrl: {
-    type: String // URL to logo image if uploaded
-  },
-  isPublic: {
-    type: Boolean,
-    default: false
-  },
-  tags: [{
-    type: String,
-    trim: true
-  }],
-  downloadCount: {
-    type: Number,
-    default: 0
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now
-  },
-  updatedAt: {
-    type: Date,
-    default: Date.now
+
+    // Handle regex queries
+    if (query.content && query.content.$regex) {
+      const regex = new RegExp(query.content.$regex, query.content.$options || '');
+      results = results.filter(item => regex.test(item.content));
+      delete query.content;
+    }
+
+    // Apply remaining filters
+    results = results.filter(item => {
+      return Object.keys(query).every(key => item[key] === query[key]);
+    });
+
+    return results;
   }
-});
 
-// Update the updatedAt field before saving
-qrCodeSchema.pre('save', function(next) {
-  this.updatedAt = new Date();
-  next();
-});
+  static async findOne(query) {
+    return db.findOne(query);
+  }
 
-// Index for better query performance
-qrCodeSchema.index({ userId: 1, createdAt: -1 });
-qrCodeSchema.index({ contentType: 1 });
-qrCodeSchema.index({ isPublic: 1 });
+  static async findById(id) {
+    return db.findById(id);
+  }
 
-module.exports = mongoose.model('QRCode', qrCodeSchema);
+  static async create(qrData) {
+    return db.create(qrData);
+  }
+
+  static async findOneAndDelete(query) {
+    const item = db.findOne(query);
+    if (item) {
+      return db.delete(item._id);
+    }
+    return null;
+  }
+
+  static async countDocuments(query = {}) {
+    return db.count(query);
+  }
+
+  async save() {
+    if (this._id) {
+      return db.update(this._id, this);
+    } else {
+      const saved = db.create(this);
+      this._id = saved._id;
+      return saved;
+    }
+  }
+
+  toObject() {
+    return { ...this };
+  }
+}
+
+// Constructor for creating new QR codes
+function createQRCode(qrData) {
+  const qr = Object.assign(Object.create(QRCode.prototype), qrData);
+  return qr;
+}
+
+module.exports = createQRCode;

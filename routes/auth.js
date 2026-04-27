@@ -41,13 +41,13 @@ router.post('/register', [
     }
 
     // Create new user
-    const user = new User({ username, email, password });
-    await user.save();
+    const user = new User({ username, email, password, role: 'user', isActive: true });
+    const savedUser = await user.save();
 
     // Generate JWT token
     const token = jwt.sign(
-      { userId: user._id },
-      process.env.JWT_SECRET,
+      { userId: savedUser._id },
+      process.env.JWT_SECRET || 'default-secret-key-change-in-production',
       { expiresIn: '7d' }
     );
 
@@ -98,13 +98,13 @@ router.post('/login', [
     }
 
     // Update last login
-    user.lastLogin = new Date();
+    user.lastLogin = new Date().toISOString();
     await user.save();
 
     // Generate JWT token
     const token = jwt.sign(
       { userId: user._id },
-      process.env.JWT_SECRET,
+      process.env.JWT_SECRET || 'default-secret-key-change-in-production',
       { expiresIn: '7d' }
     );
 
@@ -185,11 +185,7 @@ router.put('/profile', auth, [
       return res.status(400).json({ error: 'No valid fields to update' });
     }
 
-    const user = await User.findByIdAndUpdate(
-      req.user._id,
-      updateData,
-      { new: true, runValidators: true }
-    );
+    const user = await User.findByIdAndUpdate(req.user._id, updateData);
 
     res.json({
       message: 'Profile updated successfully',
