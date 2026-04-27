@@ -63,15 +63,13 @@
     justify-content: center;
   }
   .nav-logo-icon svg { color: #fff; }
-  .nav-badge {
-    font-family: 'Space Mono', monospace;
-    font-size: 10px;
-    background: var(--info-bg);
-    color: var(--info-text);
-    padding: 3px 8px;
-    border-radius: 4px;
-    letter-spacing: 1px;
-    text-transform: uppercase;
+  .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .nav-actions button:hover {
+    background: rgba(255,255,255,0.3) !important;
   }
 
   /* HERO */
@@ -442,6 +440,16 @@
     </div>
     QR Studio
   </div>
+  <div class="nav-actions">
+    <div id="user-info" style="display: none;">
+      <span id="username-display"></span>
+      <button id="logout-btn" onclick="logout()" style="display: none; margin-left: 10px; padding: 4px 8px; background: rgba(255,255,255,0.2); border: none; border-radius: 4px; color: white; cursor: pointer;">Logout</button>
+    </div>
+    <div id="auth-buttons">
+      <button id="login-btn" onclick="login()" style="margin-left: 10px; padding: 4px 8px; background: rgba(255,255,255,0.2); border: none; border-radius: 4px; color: white; cursor: pointer;">Login</button>
+      <button onclick="register()" style="margin-left: 5px; padding: 4px 8px; background: rgba(255,255,255,0.2); border: none; border-radius: 4px; color: white; cursor: pointer;">Register</button>
+    </div>
+  </div>
   <span class="nav-badge">Free Tool</span>
 </nav>
 
@@ -565,7 +573,7 @@
           </div>
         </div>
 
-        <button class="btn-gen" onclick="generateQR()">
+        <button class="btn-gen" id="generate-btn" onclick="generateQR()">
           Generate QR Code →
         </button>
       </div>
@@ -611,14 +619,172 @@
   </div>
 </main>
 
+<!-- MY QR CODES SECTION (only for authenticated users) -->
+<div id="my-codes-section" style="display: none; max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem;">
+  <div class="panel">
+    <p class="panel-title">My QR Codes</p>
+    <div id="my-codes-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem;">
+      <!-- QR codes will be loaded here -->
+    </div>
+    <div id="my-codes-loading" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+      Loading your QR codes...
+    </div>
+    <div id="my-codes-empty" style="text-align: center; padding: 2rem; color: var(--text-muted); display: none;">
+      No QR codes saved yet. Generate one above to get started!
+    </div>
+  </div>
+</div>
+
 <footer>
   Built with ♥ · by <a href="https://designbyezekiel.framer.website/" target="_blank">Olumuyiwa Ezekiel</a>
 </footer>
 
 <script>
+  // Configuration
+  const API_BASE = 'http://localhost:3001/api';
+  let currentUser = null;
+  let authToken = localStorage.getItem('authToken');
   let currentTab = 'url';
   let selectedEC = 'M';
-  const ecMap = { L: QRCode.CorrectLevel.L, M: QRCode.CorrectLevel.M, Q: QRCode.CorrectLevel.Q, H: QRCode.CorrectLevel.H };
+
+  // DOM elements
+  const loginBtn = document.getElementById('login-btn');
+  const logoutBtn = document.getElementById('logout-btn');
+  const userInfo = document.getElementById('user-info');
+  const usernameDisplay = document.getElementById('username-display');
+  const generateBtn = document.getElementById('generate-btn');
+
+  // Initialize app
+  document.addEventListener('DOMContentLoaded', function() {
+    if (authToken) {
+      validateToken();
+    } else {
+      showLoginUI();
+    }
+  });
+
+  // Authentication functions
+  async function validateToken() {
+    try {
+      const response = await fetch(`${API_BASE}/auth/profile`, {
+        headers: {
+          'Authorization': `Bearer ${authToken}`
+        }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        currentUser = data.user;
+        showAuthenticatedUI();
+      } else {
+        localStorage.removeItem('authToken');
+        authToken = null;
+        showLoginUI();
+      }
+    } catch (error) {
+      console.error('Token validation failed:', error);
+      showLoginUI();
+    }
+  }
+
+  function showLoginUI() {
+    if (loginBtn) loginBtn.style.display = 'block';
+    if (logoutBtn) logoutBtn.style.display = 'none';
+    if (userInfo) userInfo.style.display = 'none';
+  }
+
+  function showAuthenticatedUI() {
+    if (loginBtn) loginBtn.style.display = 'none';
+    if (logoutBtn) logoutBtn.style.display = 'block';
+    if (userInfo) userInfo.style.display = 'block';
+    if (usernameDisplay) usernameDisplay.textContent = currentUser.username;
+
+    // Show My QR Codes section
+    document.getElementById('my-codes-section').style.display = 'block';
+    loadMyQRCodes();
+  }
+
+  function showLoginUI() {
+    if (loginBtn) loginBtn.style.display = 'block';
+    if (logoutBtn) logoutBtn.style.display = 'none';
+    if (userInfo) userInfo.style.display = 'none';
+
+    // Hide My QR Codes section
+    document.getElementById('my-codes-section').style.display = 'none';
+  }
+
+  async function login() {
+    const email = prompt('Enter your email:');
+    const password = prompt('Enter your password:');
+
+    if (!email || !password) return;
+
+    try {
+      const response = await fetch(`${API_BASE}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email, password })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        authToken = data.token;
+        localStorage.setItem('authToken', authToken);
+        currentUser = data.user;
+        showAuthenticatedUI();
+        alert('Login successful!');
+      } else {
+        alert(data.error || 'Login failed');
+      }
+    } catch (error) {
+      console.error('Login error:', error);
+      alert('Login failed. Please try again.');
+    }
+  }
+
+  async function register() {
+    const username = prompt('Choose a username:');
+    const email = prompt('Enter your email:');
+    const password = prompt('Choose a password (min 6 characters):');
+
+    if (!username || !email || !password) return;
+
+    try {
+      const response = await fetch(`${API_BASE}/auth/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ username, email, password })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        authToken = data.token;
+        localStorage.setItem('authToken', authToken);
+        currentUser = data.user;
+        showAuthenticatedUI();
+        alert('Registration successful!');
+      } else {
+        alert(data.error || 'Registration failed');
+      }
+    } catch (error) {
+      console.error('Registration error:', error);
+      alert('Registration failed. Please try again.');
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem('authToken');
+    authToken = null;
+    currentUser = null;
+    showLoginUI();
+    alert('Logged out successfully');
+  }
 
   function switchTab(btn, tab) {
     document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('show'));
@@ -634,7 +800,7 @@
     selectedEC = val;
   }
 
-  function getData() {
+  function getContentData() {
     if (currentTab === 'url') {
       return document.getElementById('inp-url').value.trim() || 'https://cafe.cursornigeria.com';
     }
@@ -645,98 +811,192 @@
       const to = document.getElementById('inp-email-to').value.trim();
       const sub = document.getElementById('inp-email-sub').value.trim();
       const body = document.getElementById('inp-email-body').value.trim();
-      if (!to) return 'mailto:hello@example.com';
-      let uri = `mailto:${to}`;
-      const params = [];
-      if (sub) params.push(`subject=${encodeURIComponent(sub)}`);
-      if (body) params.push(`body=${encodeURIComponent(body)}`);
-      if (params.length) uri += '?' + params.join('&');
-      return uri;
+      return JSON.stringify({ to, subject: sub, body });
     }
     if (currentTab === 'wifi') {
       const ssid = document.getElementById('inp-wifi-ssid').value.trim() || 'MyNetwork';
       const pass = document.getElementById('inp-wifi-pass').value.trim();
       const sec = document.getElementById('inp-wifi-sec').value;
-      return `WIFI:T:${sec};S:${ssid};P:${pass};;`;
+      return JSON.stringify({ ssid, password: pass, security: sec });
     }
     return '';
   }
 
-  function generateQR() {
-    const data = getData();
+  async function generateQR() {
+    const content = getContentData();
     const size = parseInt(document.getElementById('qr-size').value);
     const fg = document.getElementById('fg-color').value;
     const bg = document.getElementById('bg-color').value;
     const logoInput = document.getElementById('logo-input');
     const logoFile = logoInput.files[0];
 
-    document.getElementById('qr-placeholder').style.display = 'none';
+    // Show loading state
+    generateBtn.disabled = true;
+    generateBtn.textContent = 'Generating...';
 
-    const tmp = document.createElement('div');
-    tmp.style.cssText = 'position:absolute;left:-9999px;top:-9999px;';
-    document.body.appendChild(tmp);
+    try {
+      const formData = new FormData();
+      formData.append('content', content);
+      formData.append('contentType', currentTab);
+      formData.append('size', size);
+      formData.append('errorCorrection', selectedEC);
+      formData.append('foregroundColor', fg);
+      formData.append('backgroundColor', bg);
+      formData.append('isPublic', 'false');
 
-    new QRCode(tmp, {
-      text: data,
-      width: size,
-      height: size,
-      colorDark: fg,
-      colorLight: bg,
-      correctLevel: ecMap[selectedEC]
-    });
+      if (logoFile) {
+        formData.append('logo', logoFile);
+      }
 
-    setTimeout(() => {
-      const src = tmp.querySelector('canvas') || tmp.querySelector('img');
-      if (src) {
+      const headers = {};
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
+      const response = await fetch(`${API_BASE}/qr/generate`, {
+        method: 'POST',
+        headers,
+        body: formData
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        // Display the QR code
+        document.getElementById('qr-placeholder').style.display = 'none';
         const canvas = document.getElementById('qrCanvas');
         const ctx = canvas.getContext('2d');
-        canvas.width = size;
-        canvas.height = size;
         const img = new Image();
-        img.onload = () => {
-          ctx.fillStyle = bg;
-          ctx.fillRect(0, 0, size, size);
-          ctx.drawImage(img, 0, 0, size, size);
 
-          // Draw logo if provided
-          if (logoFile) {
-            const logoImg = new Image();
-            logoImg.onload = () => {
-              const logoSize = Math.floor(size * 0.25); // Logo is 25% of QR code size
-              const logoX = (size - logoSize) / 2;
-              const logoY = (size - logoSize) / 2;
-              ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
-              finalizeQR();
-            };
-            logoImg.src = URL.createObjectURL(logoFile);
-          } else {
-            finalizeQR();
+        img.onload = () => {
+          canvas.width = size;
+          canvas.height = size;
+          ctx.clearRect(0, 0, size, size);
+          ctx.drawImage(img, 0, 0, size, size);
+          canvas.style.display = 'block';
+          document.getElementById('btn-dl').disabled = false;
+
+          // Update metadata
+          const meta = document.getElementById('qr-meta');
+          meta.style.display = 'block';
+          const labels = {url:'URL',text:'Text',email:'Email',wifi:'WiFi'};
+          const ecPct = {L:'7%',M:'15%',Q:'25%',H:'30%'};
+          document.getElementById('m-format').textContent = labels[currentTab];
+          document.getElementById('m-size').textContent = `${size} × ${size}px`;
+          document.getElementById('m-ec').textContent = `${selectedEC} (${ecPct[selectedEC]})`;
+          document.getElementById('m-len').textContent = `${content.length} chars`;
+          document.getElementById('m-logo').textContent = data.metadata.hasLogo ? 'Yes' : 'No';
+
+          // Store QR code ID for potential saving
+          canvas.dataset.qrId = data.id || '';
+
+          // If user is authenticated and QR was saved, refresh the list
+          if (authToken && data.id) {
+            loadMyQRCodes();
           }
         };
-        img.src = src.tagName === 'CANVAS' ? src.toDataURL() : src.src;
+
+        img.src = data.qrCode;
+      } else {
+        alert(data.error || 'Failed to generate QR code');
       }
-      document.body.removeChild(tmp);
-    }, 100);
+    } catch (error) {
+      console.error('QR generation error:', error);
+      alert('Failed to generate QR code. Please try again.');
+    } finally {
+      generateBtn.disabled = false;
+      generateBtn.textContent = 'Generate QR Code →';
+    }
   }
 
-  function finalizeQR() {
-    const canvas = document.getElementById('qrCanvas');
-    const size = canvas.width;
-    const data = getData();
-    const logoInput = document.getElementById('logo-input');
-    const hasLogo = logoInput.files.length > 0;
+  async function loadMyQRCodes() {
+    if (!authToken) return;
 
-    canvas.style.display = 'block';
-    document.getElementById('btn-dl').disabled = false;
-    const meta = document.getElementById('qr-meta');
-    meta.style.display = 'block';
-    const labels = {url:'URL',text:'Text',email:'Email',wifi:'WiFi'};
-    const ecPct = {L:'7%',M:'15%',Q:'25%',H:'30%'};
-    document.getElementById('m-format').textContent = labels[currentTab];
-    document.getElementById('m-size').textContent = `${size} × ${size}px`;
-    document.getElementById('m-ec').textContent = `${selectedEC} (${ecPct[selectedEC]})`;
-    document.getElementById('m-len').textContent = `${data.length} chars`;
-    document.getElementById('m-logo').textContent = hasLogo ? 'Yes' : 'No';
+    const loadingEl = document.getElementById('my-codes-loading');
+    const emptyEl = document.getElementById('my-codes-empty');
+    const listEl = document.getElementById('my-codes-list');
+
+    loadingEl.style.display = 'block';
+    emptyEl.style.display = 'none';
+    listEl.innerHTML = '';
+
+    try {
+      const response = await fetch(`${API_BASE}/qr/my-codes`, {
+        headers: {
+          'Authorization': `Bearer ${authToken}`
+        }
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        loadingEl.style.display = 'none';
+
+        if (data.qrCodes.length === 0) {
+          emptyEl.style.display = 'block';
+          return;
+        }
+
+        data.qrCodes.forEach(qr => {
+          const qrCard = document.createElement('div');
+          qrCard.className = 'qr-card';
+          qrCard.style.cssText = `
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1rem;
+            text-align: center;
+          `;
+
+          qrCard.innerHTML = `
+            <img src="${qr.qrData}" style="width: 100%; max-width: 150px; height: auto; margin-bottom: 0.5rem;" alt="QR Code" />
+            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 0.5rem;">
+              ${qr.contentType.toUpperCase()} • ${new Date(qr.createdAt).toLocaleDateString()}
+            </div>
+            <div style="display: flex; gap: 0.5rem; justify-content: center;">
+              <button onclick="downloadQRCode('${qr.qrData}')" style="padding: 4px 8px; font-size: 11px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer;">Download</button>
+              <button onclick="deleteQRCode('${qr._id}')" style="padding: 4px 8px; font-size: 11px; background: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer;">Delete</button>
+            </div>
+          `;
+
+          listEl.appendChild(qrCard);
+        });
+      } else {
+        alert('Failed to load QR codes');
+      }
+    } catch (error) {
+      console.error('Load QR codes error:', error);
+      alert('Failed to load QR codes');
+    }
+  }
+
+  function downloadQRCode(qrData) {
+    const link = document.createElement('a');
+    link.download = `qr-code-${Date.now()}.png`;
+    link.href = qrData;
+    link.click();
+  }
+
+  async function deleteQRCode(qrId) {
+    if (!confirm('Are you sure you want to delete this QR code?')) return;
+
+    try {
+      const response = await fetch(`${API_BASE}/qr/${qrId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${authToken}`
+        }
+      });
+
+      if (response.ok) {
+        loadMyQRCodes(); // Refresh the list
+      } else {
+        alert('Failed to delete QR code');
+      }
+    } catch (error) {
+      console.error('Delete QR code error:', error);
+      alert('Failed to delete QR code');
+    }
   }
 
   function downloadQR() {
