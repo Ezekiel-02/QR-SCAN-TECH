@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QR Studio — QR Code Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f5f0;
+    --surface: #ffffff;
+    --border: rgba(0,0,0,0.1);
+    --border-strong: rgba(0,0,0,0.2);
+    --text: #0e0e0e;
+    --text-muted: #666;
+    --text-faint: #aaa;
+    --accent: #1a1a1a;
+    --accent-fg: #ffffff;
+    --info-bg: #e8f0fe;
+    --info-text: #1a56db;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* NAV */
+  nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .nav-logo {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .nav-logo-icon {
+    width: 32px;
+    height: 32px;
+    background: var(--text);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .nav-logo-icon svg { color: #fff; }
+  .nav-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    background: var(--info-bg);
+    color: var(--info-text);
+    padding: 3px 8px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* HERO */
+  .hero {
+    text-align: center;
+    padding: 3.5rem 1.5rem 2rem;
+  }
+  .hero h1 {
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1.1;
+    margin-bottom: 0.75rem;
+  }
+  .hero h1 span {
+    background: linear-gradient(135deg, #1a1a1a 0%, #555 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero p {
+    font-size: 1.05rem;
+    color: var(--text-muted);
+    max-width: 480px;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  /* MAIN LAYOUT */
+  main {
+    flex: 1;
+    max-width: 900px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 0 1.5rem 4rem;
+  }
+
+  .qr-layout {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 1.5rem;
+    align-items: start;
+  }
+  @media (max-width: 720px) {
+    .qr-layout { grid-template-columns: 1fr; }
+  }
+
+  /* PANELS */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+  }
+  .panel-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 1.25rem;
+  }
+
+  /* TABS */
+  .tab-row {
+    display: flex;
+    gap: 4px;
+    background: var(--bg);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+    margin-bottom: 1.25rem;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 8px 4px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--text-muted);
+    transition: all 0.15s;
+  }
+  .tab-btn.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .tab-content { display: none; }
+  .tab-content.show { display: block; }
+
+  /* FIELDS */
+  .field-group { margin-bottom: 1rem; }
+  .field-group:last-of-type { margin-bottom: 0; }
+  .field-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 6px;
+  }
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  textarea,
+  select,
+  input[type="file"] {
+    width: 100%;
+    padding: 10px 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+    appearance: none;
+  }
+  input[type="text"]:focus,
+  textarea:focus,
+  select:focus,
+  input[type="file"]:focus {
+    border-color: var(--text);
+  }
+  textarea { height: 88px; resize: vertical; }
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+  }
+
+  /* ERROR CORRECTION */
+  .ec-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .ec-opt {
+    padding: 10px 4px;
+    text-align: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    color: var(--text-muted);
+    transition: all 0.15s;
+  }
+  .ec-opt .ec-pct {
+    display: block;
+    font-size: 10px;
+    font-weight: 400;
+    margin-top: 2px;
+    opacity: 0.65;
+  }
+  .ec-opt.selected {
+    background: var(--text);
+    color: #fff;
+    border-color: var(--text);
+  }
+  .ec-opt.selected .ec-pct { opacity: 0.7; }
+
+  /* SIZE SLIDER */
+  .size-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .size-row input[type="range"] {
+    flex: 1;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    background: var(--border-strong);
+    border-radius: 2px;
+    outline: none;
+  }
+  .size-row input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    background: var(--text);
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .size-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    min-width: 52px;
+    text-align: right;
+  }
+
+  /* COLORS */
+  .color-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .color-pair {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+  }
+  .color-pair input[type="color"] {
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    padding: 0;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .color-info { flex: 1; }
+  .color-info .clabel {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+  .color-info .cval {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    margin-top: 1px;
+  }
+
+  /* DIVIDER */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 1.25rem 0;
+  }
+
+  /* GENERATE BTN */
+  .btn-gen {
+    width: 100%;
+    padding: 14px;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    background: var(--text);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    letter-spacing: 0.2px;
+    transition: opacity 0.15s, transform 0.1s;
+    margin-top: 1.25rem;
+  }
+  .btn-gen:hover { opacity: 0.85; }
+  .btn-gen:active { transform: scale(0.98); }
+
+  /* OUTPUT PANEL */
+  .qr-output-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    position: sticky;
+    top: 1.5rem;
+  }
+  .qr-canvas-wrap {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #qrCanvas { display: none; width: 100% !important; height: 100% !important; }
+  .qr-placeholder {
+    text-align: center;
+    padding: 2rem;
+  }
+  .qr-placeholder svg { opacity: 0.2; margin-bottom: 12px; }
+  .qr-placeholder p {
+    font-size: 13px;
+    color: var(--text-faint);
+    line-height: 1.5;
+  }
+
+  /* META */
+  .qr-meta {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    display: none;
+  }
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .meta-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .meta-row:first-child { padding-top: 0; }
+  .meta-key { color: var(--text-muted); font-family: 'Space Mono', monospace; }
+  .meta-val { font-family: 'Space Mono', monospace; font-weight: 700; color: var(--text); }
+
+  /* DOWNLOAD BTN */
+  .btn-dl {
+    width: 100%;
+    padding: 12px;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn-dl:hover { background: var(--bg); }
+  .btn-dl:disabled { opacity: 0.3; cursor: default; pointer-events: none; }
+
+  /* FOOTER */
+  footer {
+    text-align: center;
+    padding: 1.5rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-faint);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  footer a { color: var(--text-muted); text-decoration: none; }
+  footer a:hover { color: var(--text); }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">
+    <div class="nav-logo-icon">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+        <rect x="1" y="1" width="6" height="6" rx="1" fill="white"/>
+        <rect x="11" y="1" width="6" height="6" rx="1" fill="white"/>
+        <rect x="1" y="11" width="6" height="6" rx="1" fill="white"/>
+        <rect x="11" y="11" width="3" height="3" rx="0.5" fill="white"/>
+        <rect x="15" y="11" width="2" height="2" rx="0.5" fill="white"/>
+        <rect x="11" y="15" width="2" height="2" rx="0.5" fill="white"/>
+        <rect x="14" y="14" width="3" height="3" rx="0.5" fill="white"/>
+      </svg>
+    </div>
+    QR Studio
+  </div>
+  <span class="nav-badge">Free Tool</span>
+</nav>
+
+<div class="hero">
+  <h1><span>Generate QR codes</span><br>in seconds.</h1>
+  <p>Turn any URL, text, email, or WiFi credentials into a scannable QR code. No signup required.</p>
+</div>
+
+<main>
+  <div class="qr-layout">
+
+    <!-- LEFT: CONTROLS -->
+    <div>
+      <div class="panel">
+        <p class="panel-title">Content Type</p>
+        <div class="tab-row">
+          <button class="tab-btn active" onclick="switchTab(this,'url')">URL</button>
+          <button class="tab-btn" onclick="switchTab(this,'text')">Text</button>
+          <button class="tab-btn" onclick="switchTab(this,'email')">Email</button>
+          <button class="tab-btn" onclick="switchTab(this,'wifi')">WiFi</button>
+        </div>
+
+        <div id="tab-url" class="tab-content show">
+          <div class="field-group">
+            <label>URL / Link</label>
+            <input type="text" id="inp-url" placeholder="https://example.com" value="https://cafe.cursornigeria.com" />
+          </div>
+        </div>
+
+        <div id="tab-text" class="tab-content">
+          <div class="field-group">
+            <label>Plain Text</label>
+            <textarea id="inp-text" placeholder="Enter any text here…"></textarea>
+          </div>
+        </div>
+
+        <div id="tab-email" class="tab-content">
+          <div class="field-group">
+            <label>Email Address</label>
+            <input type="text" id="inp-email-to" placeholder="hello@example.com" />
+          </div>
+          <div class="field-group">
+            <label>Subject (optional)</label>
+            <input type="text" id="inp-email-sub" placeholder="Subject line…" />
+          </div>
+          <div class="field-group">
+            <label>Body (optional)</label>
+            <textarea id="inp-email-body" placeholder="Email body…"></textarea>
+          </div>
+        </div>
+
+        <div id="tab-wifi" class="tab-content">
+          <div class="field-group">
+            <label>Network Name (SSID)</label>
+            <input type="text" id="inp-wifi-ssid" placeholder="My WiFi Network" />
+          </div>
+          <div class="field-group">
+            <label>Password</label>
+            <input type="text" id="inp-wifi-pass" placeholder="Password" />
+          </div>
+          <div class="field-group">
+            <label>Security Type</label>
+            <select id="inp-wifi-sec">
+              <option value="WPA">WPA / WPA2</option>
+              <option value="WEP">WEP</option>
+              <option value="nopass">None (Open)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:1rem;">
+        <p class="panel-title">Appearance</p>
+
+        <div class="field-group">
+          <label>Error Correction Level</label>
+          <div class="ec-row">
+            <div class="ec-opt" onclick="selectEC(this,'L')">L<span class="ec-pct">7%</span></div>
+            <div class="ec-opt selected" onclick="selectEC(this,'M')">M<span class="ec-pct">15%</span></div>
+            <div class="ec-opt" onclick="selectEC(this,'Q')">Q<span class="ec-pct">25%</span></div>
+            <div class="ec-opt" onclick="selectEC(this,'H')">H<span class="ec-pct">30%</span></div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Output Size</label>
+          <div class="size-row">
+            <input type="range" id="qr-size" min="128" max="1024" step="32" value="512"
+              oninput="document.getElementById('size-out').textContent=this.value+'px'" />
+            <span class="size-val" id="size-out">512px</span>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Colors</label>
+          <div class="color-row">
+            <div class="color-pair">
+              <input type="color" id="fg-color" value="#000000"
+                oninput="document.getElementById('fg-hex').textContent=this.value.toUpperCase()" />
+              <div class="color-info">
+                <div class="clabel">Foreground</div>
+                <div class="cval" id="fg-hex">#000000</div>
+              </div>
+            </div>
+            <div class="color-pair">
+              <input type="color" id="bg-color" value="#FFFFFF"
+                oninput="document.getElementById('bg-hex').textContent=this.value.toUpperCase()" />
+              <div class="color-info">
+                <div class="clabel">Background</div>
+                <div class="cval" id="bg-hex">#FFFFFF</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Center Logo (optional)</label>
+          <input type="file" id="logo-input" accept="image/*" style="margin-bottom: 8px;" />
+          <div style="font-size: 11px; color: var(--text-muted);">
+            Upload a PNG, JPG, or SVG image to place in the center of the QR code
+          </div>
+        </div>
+
+        <button class="btn-gen" onclick="generateQR()">
+          Generate QR Code →
+        </button>
+      </div>
+    </div>
+
+    <!-- RIGHT: OUTPUT -->
+    <div class="qr-output-panel">
+      <div class="qr-canvas-wrap">
+        <div class="qr-placeholder" id="qr-placeholder">
+          <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+            <rect x="4" y="4" width="24" height="24" rx="2" stroke="currentColor" stroke-width="2.5"/>
+            <rect x="10" y="10" width="12" height="12" fill="currentColor"/>
+            <rect x="36" y="4" width="24" height="24" rx="2" stroke="currentColor" stroke-width="2.5"/>
+            <rect x="42" y="10" width="12" height="12" fill="currentColor"/>
+            <rect x="4" y="36" width="24" height="24" rx="2" stroke="currentColor" stroke-width="2.5"/>
+            <rect x="10" y="42" width="12" height="12" fill="currentColor"/>
+            <rect x="36" y="36" width="8" height="8" fill="currentColor"/>
+            <rect x="48" y="36" width="8" height="8" fill="currentColor"/>
+            <rect x="36" y="48" width="8" height="8" fill="currentColor"/>
+            <rect x="48" y="48" width="12" height="12" rx="1.5" fill="currentColor"/>
+          </svg>
+          <p>Your QR code will<br>appear here</p>
+        </div>
+        <canvas id="qrCanvas"></canvas>
+      </div>
+
+      <div class="qr-meta" id="qr-meta">
+        <div class="meta-row"><span class="meta-key">type</span><span class="meta-val" id="m-format">—</span></div>
+        <div class="meta-row"><span class="meta-key">size</span><span class="meta-val" id="m-size">—</span></div>
+        <div class="meta-row"><span class="meta-key">error_correction</span><span class="meta-val" id="m-ec">—</span></div>
+        <div class="meta-row"><span class="meta-key">data_length</span><span class="meta-val" id="m-len">—</span></div>
+        <div class="meta-row"><span class="meta-key">logo</span><span class="meta-val" id="m-logo">—</span></div>
+      </div>
+
+      <button class="btn-dl" id="btn-dl" disabled onclick="downloadQR()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M8 2v8M5 7l3 3 3-3M2 12h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Download PNG
+      </button>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  Built with ♥ · by <a href="https://designbyezekiel.framer.website/" target="_blank">Olumuyiwa Ezekiel</a>
+</footer>
+
+<script>
+  let currentTab = 'url';
+  let selectedEC = 'M';
+  const ecMap = { L: QRCode.CorrectLevel.L, M: QRCode.CorrectLevel.M, Q: QRCode.CorrectLevel.Q, H: QRCode.CorrectLevel.H };
+
+  function switchTab(btn, tab) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('show'));
+    document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('show');
+    btn.classList.add('active');
+    currentTab = tab;
+  }
+
+  function selectEC(el, val) {
+    document.querySelectorAll('.ec-opt').forEach(e => e.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedEC = val;
+  }
+
+  function getData() {
+    if (currentTab === 'url') {
+      return document.getElementById('inp-url').value.trim() || 'https://cafe.cursornigeria.com';
+    }
+    if (currentTab === 'text') {
+      return document.getElementById('inp-text').value.trim() || 'Hello from QR Studio!';
+    }
+    if (currentTab === 'email') {
+      const to = document.getElementById('inp-email-to').value.trim();
+      const sub = document.getElementById('inp-email-sub').value.trim();
+      const body = document.getElementById('inp-email-body').value.trim();
+      if (!to) return 'mailto:hello@example.com';
+      let uri = `mailto:${to}`;
+      const params = [];
+      if (sub) params.push(`subject=${encodeURIComponent(sub)}`);
+      if (body) params.push(`body=${encodeURIComponent(body)}`);
+      if (params.length) uri += '?' + params.join('&');
+      return uri;
+    }
+    if (currentTab === 'wifi') {
+      const ssid = document.getElementById('inp-wifi-ssid').value.trim() || 'MyNetwork';
+      const pass = document.getElementById('inp-wifi-pass').value.trim();
+      const sec = document.getElementById('inp-wifi-sec').value;
+      return `WIFI:T:${sec};S:${ssid};P:${pass};;`;
+    }
+    return '';
+  }
+
+  function generateQR() {
+    const data = getData();
+    const size = parseInt(document.getElementById('qr-size').value);
+    const fg = document.getElementById('fg-color').value;
+    const bg = document.getElementById('bg-color').value;
+    const logoInput = document.getElementById('logo-input');
+    const logoFile = logoInput.files[0];
+
+    document.getElementById('qr-placeholder').style.display = 'none';
+
+    const tmp = document.createElement('div');
+    tmp.style.cssText = 'position:absolute;left:-9999px;top:-9999px;';
+    document.body.appendChild(tmp);
+
+    new QRCode(tmp, {
+      text: data,
+      width: size,
+      height: size,
+      colorDark: fg,
+      colorLight: bg,
+      correctLevel: ecMap[selectedEC]
+    });
+
+    setTimeout(() => {
+      const src = tmp.querySelector('canvas') || tmp.querySelector('img');
+      if (src) {
+        const canvas = document.getElementById('qrCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = size;
+        canvas.height = size;
+        const img = new Image();
+        img.onload = () => {
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, size, size);
+          ctx.drawImage(img, 0, 0, size, size);
+
+          // Draw logo if provided
+          if (logoFile) {
+            const logoImg = new Image();
+            logoImg.onload = () => {
+              const logoSize = Math.floor(size * 0.25); // Logo is 25% of QR code size
+              const logoX = (size - logoSize) / 2;
+              const logoY = (size - logoSize) / 2;
+              ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
+              finalizeQR();
+            };
+            logoImg.src = URL.createObjectURL(logoFile);
+          } else {
+            finalizeQR();
+          }
+        };
+        img.src = src.tagName === 'CANVAS' ? src.toDataURL() : src.src;
+      }
+      document.body.removeChild(tmp);
+    }, 100);
+  }
+
+  function finalizeQR() {
+    const canvas = document.getElementById('qrCanvas');
+    const size = canvas.width;
+    const data = getData();
+    const logoInput = document.getElementById('logo-input');
+    const hasLogo = logoInput.files.length > 0;
+
+    canvas.style.display = 'block';
+    document.getElementById('btn-dl').disabled = false;
+    const meta = document.getElementById('qr-meta');
+    meta.style.display = 'block';
+    const labels = {url:'URL',text:'Text',email:'Email',wifi:'WiFi'};
+    const ecPct = {L:'7%',M:'15%',Q:'25%',H:'30%'};
+    document.getElementById('m-format').textContent = labels[currentTab];
+    document.getElementById('m-size').textContent = `${size} × ${size}px`;
+    document.getElementById('m-ec').textContent = `${selectedEC} (${ecPct[selectedEC]})`;
+    document.getElementById('m-len').textContent = `${data.length} chars`;
+    document.getElementById('m-logo').textContent = hasLogo ? 'Yes' : 'No';
+  }
+
+  function downloadQR() {
+    const canvas = document.getElementById('qrCanvas');
+    const link = document.createElement('a');
+    link.download = `qr-code-${Date.now()}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }
+</script>
+</body>
+</html>
