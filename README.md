@@ -16,24 +16,46 @@ A Node.js/Express backend API for the QR Studio QR code generator application.
 
 ### Prerequisites
 - Node.js (v16 or higher)
-- MongoDB (local installation or MongoDB Atlas cloud)
+- **No database required!** (Uses file-based JSON storage)
 
-### MongoDB Setup
+### Installation & Setup
 
-**Option 1: Local MongoDB**
+1. **Install dependencies:**
 ```bash
-# Install MongoDB Community Edition
-# Then start MongoDB service
+npm install
 ```
 
-**Option 2: MongoDB Atlas (Cloud)**
-1. Create account at https://cloud.mongodb.com
-2. Create a free cluster
-3. Get connection string and update `.env`
+2. **Start the backend:**
+```bash
+npm run dev  # Development with auto-reload
+# or
+npm start    # Production
+```
 
-**Default Configuration:**
-- Local: `mongodb://localhost:27017/qr-studio`
-- Update `MONGODB_URI` in `.env` file
+3. **Serve the frontend:**
+```bash
+# In a separate terminal, from the project root:
+python -m http.server 3000
+```
+
+4. **Open your browser:**
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:3001
+
+### First Time Setup
+
+1. Register a new account using the frontend
+2. Generate your first QR code
+3. View your saved QR codes in the "My QR Codes" section
+
+## Data Storage
+
+This application uses **file-based JSON storage** for simplicity:
+- `data/users.json` - User accounts
+- `data/qrcodes.json` - QR code data
+- `uploads/logos/` - Logo images
+
+**No database setup required!** Perfect for development and small deployments.
 
 ### Installation & Setup
 
