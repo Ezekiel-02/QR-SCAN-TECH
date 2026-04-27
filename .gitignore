@@ -11,6 +11,10 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 
+# Application data and uploads
+data/
+uploads/
+
 # Logs
 logs
 *.log
